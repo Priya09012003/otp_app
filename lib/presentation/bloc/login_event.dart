@@ -31,3 +31,12 @@ class ResendOtpEvent extends AuthEvent {
 }
 
 class ClearErrorEvent extends AuthEvent {}
+
+// Internal event: dispatched by bloc's timer to update countdown
+class ResendTickEvent extends AuthEvent {
+  final int secondsRemaining;
+  ResendTickEvent(this.secondsRemaining);
+
+  @override
+  List<Object?> get props => [secondsRemaining];
+}

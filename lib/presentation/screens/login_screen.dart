@@ -8,6 +8,7 @@ import '../bloc/login_bloc.dart';
 import '../bloc/login_event.dart';
 import '../bloc/login_state.dart';
 import 'otp_verification_screen.dart';
+import 'package:otp_app/config/routes/route_names.dart';
 
 class PhoneNumberScreen extends StatefulWidget {
   const PhoneNumberScreen({super.key});
@@ -23,7 +24,7 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
   @override
   void initState() {
     super.initState();
-    // Auto-focus phone number input
+    // Auto-focus phone input
     WidgetsBinding.instance.addPostFrameCallback((_) {
       phoneFocusNode.requestFocus();
     });
@@ -36,6 +37,12 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
     super.dispose();
   }
 
+  /// Validates phone number: exactly 10 numeric digits
+  bool _isValidPhone(String phone) {
+    final regex = RegExp(r'^[0-9]{10}$');
+    return regex.hasMatch(phone);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -45,18 +52,18 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
           padding: const EdgeInsets.all(20.0),
           child: BlocConsumer<AuthBloc, AuthState>(
             listener: (context, state) {
-              // OTP sent
+              // OTP sent successfully → navigate to OTP screen
               if (state.otpSent) {
                 AppUtility.showSuccessToast("OTP sent successfully...");
                 Future.delayed(const Duration(milliseconds: 200), () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => OtpVerificationScreen(phoneNumber: phoneController.text)),
+                  Navigator.of(context).pushNamed(
+                    RouteNames.otp,
+                    arguments: phoneController.text.trim(),
                   );
                 });
               }
 
-              // Error
+              // Error from BLoC
               if (state.errorMessage != null) {
                 AppUtility.showErrorToast(state.errorMessage!);
               }
@@ -72,7 +79,7 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
                     children: [
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                       TextButton(
-                        onPressed: () => Navigator.pushReplacementNamed(context, '/mainScreen'),
+                        onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil(RouteNames.main, (route) => false),
                         child: const Text(
                           "SKIP",
                           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54),
@@ -90,7 +97,7 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    "We will send you a 4-digit verification code",
+                    "We will send you a 6-digit verification code",
                     style: TextStyle(color: Colors.black54),
                     textAlign: TextAlign.center,
                   ),
@@ -110,8 +117,9 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
                       }
                     },
                   ),
-
                   const SizedBox(height: 20),
+
+                  // Generate OTP button
                   CustomButton(
                     label: "GENERATE OTP",
                     isLoading: state.isLoading,
@@ -119,7 +127,8 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
                         ? null
                         : () {
                             final phone = phoneController.text.trim();
-                            if (phone.isNotEmpty && phone.length == 10) {
+
+                            if (_isValidPhone(phone)) {
                               context.read<AuthBloc>().add(SendOtpEvent(phone));
                             } else {
                               context.read<AuthBloc>().add(ClearErrorEvent());

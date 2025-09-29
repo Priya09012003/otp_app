@@ -1,12 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otp_app/presentation/screens/widgets/custom_button.dart';
-import 'package:otp_app/presentation/screens/widgets/cutom_textfeild.dart';
-
+import 'package:otp_app/presentation/screens/widgets/otp_input.dart';
 import '../../utils/app_utility.dart';
 import '../bloc/login_bloc.dart';
 import '../bloc/login_event.dart';
 import '../bloc/login_state.dart';
+import 'package:otp_app/config/routes/route_names.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String phoneNumber;
@@ -19,15 +20,18 @@ class OtpVerificationScreen extends StatefulWidget {
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   final TextEditingController otpController = TextEditingController();
   final FocusNode otpFocusNode = FocusNode();
+  // Removed local resend timer; countdown is driven by bloc state
 
   @override
   void initState() {
     super.initState();
-    // Auto-focus the OTP field after the screen is built
+    // Auto focus OTP field
     WidgetsBinding.instance.addPostFrameCallback((_) {
       FocusScope.of(context).requestFocus(otpFocusNode);
     });
   }
+
+  // Removed local _startTimer; bloc emits timer ticks
 
   @override
   void dispose() {
@@ -42,28 +46,19 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: BlocConsumer<AuthBloc, AuthState>(
             listener: (context, state) {
-              // OTP verified
               if (state.otpVerified) {
-                Navigator.pushReplacementNamed(context, '/mainScreen');
+                AppUtility.showSuccessToast("OTP verified successfully");
+                Navigator.of(context).pushNamedAndRemoveUntil(RouteNames.main, (route) => false);
               }
 
-              // Error
               if (state.errorMessage != null) {
                 AppUtility.showErrorToast(state.errorMessage!);
               }
-
-              // OTP sent
-              if (state.otpSent) {
-                AppUtility.showSuccessToast("OTP sent successfully");
-              }
             },
             builder: (context, state) {
-              final canResend = state.canResend;
-              final errorMessage = state.errorMessage;
-
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -88,29 +83,18 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                   const SizedBox(height: 32),
 
-                  // --- OTP Field: isolate from rebuilds ---
+                  // OTP Input
                   SizedBox(
                     width: 200,
-                    child: CustomTextField(
+                    child: OtpInputField(
                       controller: otpController,
                       focusNode: otpFocusNode,
-                      autofocus: true,
-                      hintText: "Enter OTP",
-                      keyboardType: TextInputType.number,
-                      isNumberInput: true,
-                      maxLength: 6,
-                      errorText: errorMessage,
-                      onChanged: (value) {
-                        if (errorMessage != null) {
-                          context.read<AuthBloc>().add(ClearErrorEvent());
-                        }
-                      },
+                      errorText: state.errorMessage,
                     ),
                   ),
-
                   const SizedBox(height: 32),
 
-                  // --- Verify Button ---
+                  // Verify Button
                   CustomButton(
                     label: "VERIFY OTP",
                     isLoading: state.isLoading,
@@ -118,6 +102,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         ? null
                         : () {
                             final otp = otpController.text.trim();
+                            debugPrint("OTP entered: $otp");
                             if (otp.isEmpty) {
                               AppUtility.showErrorToast("OTP cannot be empty");
                               return;
@@ -131,19 +116,49 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // --- Resend OTP Timer ---
-                  BlocSelector<AuthBloc, AuthState, int>(
-                    selector: (state) => state.resendTimer,
-                    builder: (context, resendTimer) {
-                      final canResend = context.read<AuthBloc>().state.canResend;
-                      return TextButton(
-                        onPressed: canResend
-                            ? () => context.read<AuthBloc>().add(ResendOtpEvent(widget.phoneNumber))
-                            : null,
-                        child: Text(
-                          canResend ? "Resend OTP" : "Resend OTP in $resendTimer s",
-                          style: TextStyle(color: canResend ? Colors.blueAccent : Colors.grey),
-                        ),
+                  // Resend OTP Button with timer
+                  BlocSelector<AuthBloc, AuthState, ({int resendTimer, bool canResend})>(
+                    selector: (state) => (resendTimer: state.resendTimer, canResend: state.canResend),
+                    builder: (context, s) {
+                      if (!s.canResend) {
+                        return Column(
+                          children: [
+                            const Text(
+                              "Sending OTP...",
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              "Resend OTP in ${s.resendTimer} s",
+                              style: const TextStyle(color: Colors.grey),
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          TextButton(
+                            onPressed: () {
+                              context.read<AuthBloc>().add(ResendOtpEvent(widget.phoneNumber));
+                              AppUtility.showSuccessToast("Resending OTP...");
+                            },
+                            child: const Text(
+                              "Resend OTP",
+                              style: TextStyle(color: Colors.blueAccent),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(context).pushNamedAndRemoveUntil(RouteNames.phone, (route) => false);
+                            },
+                            child: const Text(
+                              "Change Number",
+                              style: TextStyle(color: Colors.blueAccent),
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),
