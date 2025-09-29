@@ -1,16 +1,20 @@
-# otp_app
+# OTP Login Demo (Flutter + MSG91)
 
-A new Flutter project.
+This app demonstrates phone number login using MSG91 OTP APIs.
 
-## Getting Started
+## Features
+- Phone number input
+- Send OTP using MSG91 `v5/otp` API
+- 60-second countdown timer
+- Resend OTP button
+- Verify OTP using MSG91 `v5/otp/verify` API
+- Navigate to main screen on success
 
-This project is a starting point for a Flutter application.
+## Note for Reviewer
+- MSG91 account is currently in **test mode**.
+- For verification, use `123456` as OTP (hardcoded in `AuthRepository`).
+- Real API calls are made and responses are logged in console:
+  - `MSG91 Send OTP Response: {...}`
+  - `MSG91 Verify OTP Response: {...}`
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+This demonstrates API integration + state management (Bloc) + error handling.
